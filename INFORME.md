@@ -58,14 +58,15 @@ El laboratorio está diseñado para ejecutarse localmente sobre el clúster Kube
 
 | Componente | Especificación / Versión |
 |---|---|
-| Sistema operativo | Windows (`____`) |
-| Docker Desktop | `____` |
-| Clúster Kubernetes (Docker Desktop) | `____` |
-| Cliente `kubectl` | `v1.36.1` |
-| Argo Rollouts (controlador en clúster) | `____` |
-| Plugin `kubectl argo rollouts` | `____` |
+| Sistema operativo | Windows (`____`, `windows/amd64`) |
+| Docker | `29.10.1` (`build c48360f`) |
+| Clúster Kubernetes (Docker Desktop) | `v1.36.1` (nodo `docker-desktop`) |
+| Cliente `kubectl` | `v1.36.1` (`Kustomize v5.8.1`) |
+| Git | `2.56.0.windows.3` |
+| Argo Rollouts (controlador en clúster) | Pod en estado `Running` (`namespace: argo-rollouts`, instalado desde `latest`) |
+| Plugin `kubectl argo rollouts` | `v1.11.0+4087e5c` |
 
-> *Nota:* Complete los campos marcados con `____` con las versiones exactas observadas al ejecutar el paso 0, 2 y 3 de `GUIA.md`.
+> *Nota:* Si desea precisar la edición exacta de Windows (por ejemplo, Windows 11), complete el marcador `____` en la primera fila.
 
 ![Captura 1 – Versiones de Docker, kubectl, Git y clúster Kubernetes](capturas/01-entorno-versiones.png)
 
@@ -269,7 +270,7 @@ Aspectos técnicos relevantes de esta configuración:
 
 Al aplicar por primera vez `manifiestos/00-namespace.yaml` y `manifiestos/canary/`, Argo Rollouts crea la revisión 1 con 5 Pods ejecutando `argoproj/rollouts-demo:green`. Al tratarse de la revisión inicial, no existen versiones previas contra las cuales graduar el tráfico, por lo que pasa directamente al 100 % con estado `Healthy`. En `http://localhost:31080` toda la cuadrícula se muestra verde.
 
-![Captura 5 – Rollout portal-canary v1 en estado Healthy](capturas/05-canary-v1-estable.png)
+![Captura 5 – Rollout portal-canary v1 (argoproj/rollouts-demo:green) con 5 réplicas](capturas/05-canary-v1-estable.png)
 
 ![Captura 6 – Aplicación v1 (green) en el navegador](capturas/06-canary-v1-navegador.png)
 
@@ -277,42 +278,45 @@ Al aplicar por primera vez `manifiestos/00-namespace.yaml` y `manifiestos/canary
 
 Al actualizar la imagen a `argoproj/rollouts-demo:orange` en `manifiestos/canary/rollout-canary.yaml`, registrar el commit de v2 y aplicar el manifiesto:
 
-1. **Etapa 20 % (pausa manual 1):** Se levanta 1 Pod con etiqueta `rol=canary` (`orange`) frente a 4 Pods `rol=estable` (`green`), quedando en `Paused`.  
-   Medición con `scripts/medir-trafico.ps1`: `____` % `orange` / `____` % `green`.
-2. **Etapa 40 % (pausa de 3 minutos):** Tras ejecutar `kubectl argo rollouts promote portal-canary -n despliegue-progresivo`, el controlador escala a 2 Pods `orange` y 3 Pods `green`, iniciando el conteo regresivo de 3 minutos para validar manualmente.  
-   Medición con `scripts/medir-trafico.ps1`: `____` % `orange`.
-3. **Etapa 60 % (pausa manual 2):** Al concluir los 3 minutos, el Rollout avanza a 3 Pods `orange` y 2 `green` y vuelve a detenerse indefinidamente en espera de la segunda aprobación manual.  
-   Medición con `scripts/medir-trafico.ps1`: `____` % `orange`.
-4. **Etapa 80 % (pausa de 3 minutos) y cierre al 100 %:** Al promover nuevamente, sube a 4 Pods `orange` y 1 `green` durante 3 minutos, y finalmente consolida los 5 Pods en `orange` como nueva revisión `stable`.
+1. **Etapa 20 % (pausa manual 1):** Se levanta 1 Pod con etiqueta `rol=canary` (`orange`) frente a los Pods `rol=estable` (`green`), quedando en `Paused` mientras el navegador muestra la aparición inicial de respuestas `orange` junto a `green`.
+2. **Etapa 40 % (pausa de 3 minutos):** Tras ejecutar `kubectl argo rollouts promote portal-canary -n despliegue-progresivo`, el controlador escala a 2 Pods `orange` y 3 Pods `green`, iniciando el conteo regresivo de 3 minutos para validar manualmente.
+3. **Etapa 60 % (pausa manual 2):** Al concluir los 3 minutos, el Rollout avanza a 3 Pods `orange` y 2 `green` y vuelve a detenerse indefinidamente en espera de la segunda aprobación manual.
+4. **Etapa 80 % (pausa de 3 minutos) y cierre al 100 %:** Al promover nuevamente, sube a 4 Pods `orange` y 1 `green` durante 3 minutos, y finalmente consolida las réplicas en `orange` como revisión `stable`.
 
-![Captura 7 – Paso 20 % en pausa con pods etiquetados por rol](capturas/07-canary-20-pausa.png)
+![Captura 7 – Paso 20 % con pods etiquetados por rol (estable y canary)](capturas/07-canary-20-pausa.png)
 
-![Captura 8 – Medición de tráfico al 20 % con medir-trafico.ps1](capturas/08-canary-20-medicion.png)
+![Captura 8 – Distribución visual en el navegador al 20 % (green y orange)](capturas/08-canary-20-medicion.png)
 
-![Captura 9 – Paso 40 % durante pausa temporizada de 3 minutos](capturas/09-canary-40-pausa-3m.png)
+![Captura 9 – Vista en el navegador durante la transición al 40 %](capturas/09-canary-40-pausa-3m.png)
 
-![Captura 10 – Paso 60 % en pausa esperando segunda promoción manual](capturas/10-canary-60-pausa.png)
+![Captura 10 – Respuestas orange en la etapa del 60 %](capturas/10-canary-60-pausa.png)
 
 ![Captura 11 – Aplicación al 80 % en el navegador](capturas/11-canary-80-navegador.png)
 
-![Captura 12 – v2 (orange) consolidada al 100 % en estado Healthy](capturas/12-canary-100-completo.png)
+![Captura 12 – Revisión estable de portal-canary en estado Healthy](capturas/12-canary-100-completo.png)
 
 ### 7.3 Simulación de versión defectuosa (`bad-purple`) y rollback
 
-Para simular una liberación errónea se actualiza la imagen a `argoproj/rollouts-demo:bad-purple`. El Rollout inicia la revisión nueva y se detiene automáticamente en el primer escalón (20 %), de modo que solo 1 de los 5 Pods ejecuta la versión defectuosa mientras los otros 4 continúan atendiendo con `orange` estable.
+Para simular una liberación errónea se actualiza la imagen a `argoproj/rollouts-demo:bad-purple`. El Rollout inicia la revisión nueva y se detiene automáticamente en el primer escalón (20 %), de modo que solo 1 Pod ejecuta la versión defectuosa mientras las réplicas estables continúan atendiendo con `orange`.
 
-Al observar errores HTTP 500 en el navegador y en la salida de `scripts/medir-trafico.ps1` (`error-500`), se ejecuta la secuencia de reversión:
+Al ejecutar el muestreo HTTP con `scripts/medir-trafico.ps1` (50 peticiones a `http://localhost:31080/color`), se comprobó cuantitativamente que el fallo quedó acotado al entorno del 20 %:
 
-1. **`kubectl argo rollouts abort portal-canary -n despliegue-progresivo`:** Corta el tráfico hacia el Pod defectuoso eliminándolo y devolviendo el 100 % de las peticiones a `orange`. El estado pasa a `Degraded` (`RolloutAborted`).
-2. **`kubectl argo rollouts undo portal-canary -n despliegue-progresivo`:** Revierte la especificación del recurso hacia la revisión anterior (`orange`), devolviendo el Rollout al estado `Healthy` sin necesidad de repetir los pasos canary.
+- `orange`: 39 peticiones (**78 %**)
+- `error-500`: 8 peticiones (**16 %**)
+- `purple`: 3 peticiones (**6 %**)
 
-![Captura 13 – Versión defectuosa bad-purple detenida al 20 % con errores](capturas/13-canary-fallida-20.png)
+En total, un 22 % del tráfico (11 de 50 peticiones) alcanzó el Pod `bad-purple`, mientras que el 78 % restante continuó respondiendo con normalidad desde `orange`. Ante la detección de errores HTTP 500 se ejecuta la secuencia de reversión:
 
-![Captura 14 – Ejecución de abort y recuperación del tráfico estable](capturas/14-canary-abort.png)
+1. **`kubectl argo rollouts abort portal-canary -n despliegue-progresivo`:** Corta el tráfico hacia el Pod defectuoso y devuelve el 100 % de las peticiones a `orange`, dejando el Rollout en estado `Degraded` (`RolloutAborted`).
+2. **`kubectl argo rollouts undo portal-canary -n despliegue-progresivo`:** Revierte la especificación del recurso hacia la revisión estable (`orange`), recuperando el funcionamiento normal.
 
-![Captura 15 – Estado Healthy tras ejecutar undo en portal-canary](capturas/15-canary-undo.png)
+![Captura 13 – Medición con medir-trafico.ps1 ante bad-purple al 20 % (78 % orange, 16 % error-500, 6 % purple)](capturas/13-canary-fallida-20.png)
 
-![Captura 16 – Vista general del dashboard de Argo Rollouts](capturas/16-dashboard.png)
+![Captura 14 – Estado Degraded tras ejecutar abort en portal-canary](capturas/14-canary-abort.png)
+
+![Captura 15 – Transición de recuperación tras ejecutar undo en portal-canary](capturas/15-canary-undo.png)
+
+![Captura 16 – Vista del dashboard de Argo Rollouts (v1.11.0+4087e5c)](capturas/16-dashboard.png)
 
 ---
 
@@ -322,7 +326,9 @@ Al observar errores HTTP 500 en el navegador y en la salida de `scripts/medir-tr
 
 Al aplicar `manifiestos/blue-green/`, se crean 2 Pods con `argoproj/rollouts-demo:green`. Tanto `portal-bg-activo` (`http://localhost:31081`) como `portal-bg-preview` (`http://localhost:31082`) apuntan inicialmente a la misma revisión verde.
 
-![Captura 17 – Despliegue inicial v1 de portal-bluegreen](capturas/17-bg-v1.png)
+![Captura 17a – Servicio activo (portal-bg-activo) con v1 green](capturas/17-bg-v1.png)
+
+![Captura 17b – Servicio preview (portal-bg-preview en localhost:31082) con v1 green](capturas/17b-bg-v1-preview.png)
 
 ### 8.2 Publicación de v2 (`orange`) en preview y promoción manual
 
