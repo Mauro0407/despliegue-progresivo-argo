@@ -1,0 +1,7 @@
+# Espacio de nombres dedicado para aislar los recursos del laboratorio de despliegue progresivo.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: despliegue-progresivo
+  labels:
+    responsable: mauricio-mora

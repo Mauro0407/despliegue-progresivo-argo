@@ -1,0 +1,19 @@
+# Servicio de verificación previa para Blue Green: expone la revisión candidata
+# antes de que los usuarios finales reciban tráfico de ella.
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal-bg-preview
+  namespace: despliegue-progresivo
+  labels:
+    app: portal-bluegreen
+    responsable: mauricio-mora
+spec:
+  type: NodePort
+  selector:
+    app: portal-bluegreen
+  ports:
+    - name: web
+      port: 80
+      targetPort: web
+      nodePort: 31082

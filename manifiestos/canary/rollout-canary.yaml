@@ -1,0 +1,65 @@
+# Recurso Rollout (en reemplazo de Deployment) con estrategia Canary progresiva.
+# Al no utilizar ingress ni service mesh, el reparto porcentual se controla mediante
+# el conteo de Pods activos: con 5 réplicas totales, cada Pod representa el 20 % del tráfico.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: portal-canary
+  namespace: despliegue-progresivo
+  labels:
+    app: portal-canary
+    responsable: mauricio-mora
+spec:
+  replicas: 5
+  revisionHistoryLimit: 4
+  minReadySeconds: 5
+  selector:
+    matchLabels:
+      app: portal-canary
+  template:
+    metadata:
+      labels:
+        app: portal-canary
+    spec:
+      containers:
+        - name: portal
+          # v1 = green | v2 = orange | versión fallida simulada = bad-purple
+          image: argoproj/rollouts-demo:green
+          ports:
+            - name: web
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: web
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+  strategy:
+    canary:
+      canaryMetadata:
+        labels:
+          rol: canary
+      stableMetadata:
+        labels:
+          rol: estable
+      maxSurge: "20%"
+      maxUnavailable: 0
+      steps:
+        - setWeight: 20
+        - pause: {}              # aprobación manual 1
+        - setWeight: 40
+        - pause:
+            duration: 3m         # ventana de validación manual
+        - setWeight: 60
+        - pause: {}              # aprobación manual 2
+        - setWeight: 80
+        - pause:
+            duration: 3m         # ventana de validación previa al cierre
+        - setWeight: 100

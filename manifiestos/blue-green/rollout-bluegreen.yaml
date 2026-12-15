@@ -1,0 +1,55 @@
+# Recurso Rollout (en reemplazo de Deployment) con estrategia Blue Green.
+# Despliega la revisión nueva en paralelo asociada al servicio de preview y exige
+# promoción manual antes de redirigir el tráfico productivo hacia ella.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: portal-bluegreen
+  namespace: despliegue-progresivo
+  labels:
+    app: portal-bluegreen
+    responsable: mauricio-mora
+spec:
+  replicas: 2
+  revisionHistoryLimit: 4
+  minReadySeconds: 5
+  selector:
+    matchLabels:
+      app: portal-bluegreen
+  template:
+    metadata:
+      labels:
+        app: portal-bluegreen
+    spec:
+      containers:
+        - name: portal
+          # v1 = green | v2 = orange | versión fallida simulada = bad-purple
+          image: argoproj/rollouts-demo:green
+          ports:
+            - name: web
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: web
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+  strategy:
+    blueGreen:
+      activeService: portal-bg-activo
+      previewService: portal-bg-preview
+      autoPromotionEnabled: false
+      scaleDownDelaySeconds: 90
+      activeMetadata:
+        labels:
+          rol: activo
+      previewMetadata:
+        labels:
+          rol: preview

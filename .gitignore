@@ -1,0 +1,3 @@
+kubectl-argo-rollouts.exe
+*.exe
+.vscode/
