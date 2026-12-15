@@ -24,7 +24,7 @@ spec:
       containers:
         - name: portal
           # v1 = green | v2 = orange | versión fallida simulada = bad-purple
-          image: argoproj/rollouts-demo:green
+          image: argoproj/rollouts-demo:orange
           ports:
             - name: web
               containerPort: 8080
